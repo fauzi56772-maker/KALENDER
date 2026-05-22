@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalender Indonesia - Eduaksi</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
+        body { font-family: 'Poppins', sans-serif; }
+    </style>
+</head>
+<body class="bg-gradient-to-tr from-slate-900 via-indigo-950 to-slate-950 text-white min-h-screen p-4">
+
+    <div class="max-w-4xl mx-auto mt-6">
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-extrabold tracking-wide text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">
+                KALENDER INDONESIA
+            </h1>
+            <p class="text-gray-400 text-xs mt-1">Masehi • Hijriyah • Jawa Pasaran</p>
+        </div>
+
+        <div class="flex justify-between items-center bg-slate-800/80 border border-slate-700 p-4 rounded-2xl shadow-xl mb-6">
+            <button onclick="ubahBulan(-1)" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl text-sm font-semibold transition-all">◀ Sasi Wingi</button>
+            <h2 id="label-bulan-tahun" class="text-lg font-bold tracking-wider text-cyan-300">Memuat...</h2>
+            <button onclick="ubahBulan(1)" class="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl text-sm font-semibold transition-all">Sasi Ngarep ▶</button>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 shadow-2xl">
+            <div class="grid grid-cols-7 gap-2 text-center text-xs font-bold text-indigo-400 mb-4 border-b border-slate-800 pb-2">
+                <div>Ahad</div><div>Senin</div><div>Selasa</div><div>Rabu</div><div>Kamis</div><div>Jumat</div><div>Sabtu</div>
+            </div>
+
+            <div id="wadah-tanggal" class="grid grid-cols-7 gap-2"></div>
+        </div>
+    </div>
+
+    <script>
+        let tanggalSkarang = new Date();
+        let bulanAktif = tanggalSkarang.getMonth() + 1;
+        let tahunAktif = tanggalSkarang.getFullYear();
+
+        const namaBulanMasehi = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        const pasaranList = ["Legi", "Pahing", "Pon", "Wage", "Kliwon"];
+        const bulanJawa = ["Sura", "Sapar", "Mulud", "Bakda Mulud", "Jumadil Awal", "Jumadil Akhir", "Rajab", "Ruwah", "Pasa", "Sawal", "Sela", "Besar"];
+        const bulanHijriyah = ["Muharram", "Safar", "Rabiul Awal", "Rabiul Akhir", "Jumadil Awal", "Jumadil Akhir", "Rajab", "Sya'ban", "Ramadhan", "Syawal", "Dzulqa'dah", "Dzulhijjah"];
+
+        // Fungsi matematika JS untuk menghitung konversi tanggal secara otomatis tanpa backend
+        function hitungPenanggalan(tahun, bulan, hari) {
+            let tglInput = new Date(tahun, bulan - 1, hari);
+            let tglPatokan = new Date(2026, 0, 1); // Patokan mutlak: 1 Januari 2026
+            let selisihHari = Math.floor((tglInput - tglPatokan) / (1000 * 60 * 60 * 24));
+
+            // 1. Rumus Pasaran Jawa (1 Jan 2026 adalah Wage, indeks ke-3)
+            let idxPasaran = (3 + selisihHari) % 5;
+            if (idxPasaran < 0) idxPasaran += 5;
+            let pasaran = pasaranList[idxPasaran];
+
+            // 2. Rumus Estimasi Penanggalan Hijriyah
+            let totalHariH = 11 + selisihHari + (1447 * 354.367);
+            let tahunH = Math.floor(totalHariH / 354.367);
+            let sisaHariH = totalHariH - (tahunH * 354.367);
+            let bulanHIdx = Math.floor(sisaHariH / 29.5);
+            if (bulanHIdx > 11) bulanHIdx = 11;
+            let hariH = Math.floor(sisaHariH - (bulanHIdx * 29.5)) + 1;
+
+            // 3. Rumus Estimasi Penanggalan Jawa Sultan Agungan
+            let totalHariJ = 11 + selisihHari + (1959 * 354.367);
+            let tahunJ = Math.floor(totalHariJ / 354.367);
+            let sisaHariJ = totalHariJ - (tahunJ * 354.367);
+            let bulanJIdx = Math.floor(sisaHariJ / 29.5);
+            if (bulanJIdx > 11) bulanJIdx = 11;
+            let hariJ = Math.floor(sisaHariJ - (bulanJIdx * 29.5)) + 1;
+
+            return {
+                pasaran: pasaran,
+                hijriyah: `${hariH} ${bulanHijriyah[bulanHIdx]}`,
+                jawa: `${hariJ} ${bulanJawa[bulanJIdx].substring(0,4)}`
+            };
+        }
+
+        function muatKalender(tahun, bulan) {
+            document.getElementById('label-bulan-tahun').innerText = `${namaBulanMasehi[bulan - 1].toUpperCase()} ${tahun}`;
+            const wadah = document.getElementById('wadah-tanggal');
+            wadah.innerHTML = '';
+
+            let hariPertama = new Date(tahun, bulan - 1, 1).getDay();
+            let jumlahHari = new Date(tahun, bulan, 0).getDate();
+
+            // Membuat kotak transparan kosong untuk menyamakan hari pertama awal bulan
+            for (let i = 0; i < hariPertama; i++) {
+                const kotakKosong = document.createElement('div');
+                kotakKosong.className = "h-20 bg-slate-950/40 rounded-xl opacity-20";
+                wadah.appendChild(kotakKosong);
+            }
+
+            // Membuat kotak tanggal interaktif
+            for (let d = 1; d <= jumlahHari; d++) {
+                const kotak = document.createElement('div');
+                const info = hitungPenanggalan(tahun, bulan, d);
+                
+                const hariIni = new Date();
+                const opsiHariIni = (d === hariIni.getDate() && bulan === (hariIni.getMonth() + 1) && tahun === hariIni.getFullYear())
+                    ? 'border-2 border-cyan-400 bg-indigo-950/80 shadow-cyan-500/20 shadow-md' 
+                    : 'bg-slate-800/40 border border-slate-800/60 hover:border-slate-700';
+
+                kotak.className = `h-20 p-1.5 flex flex-col justify-between rounded-xl transition-all cursor-pointer ${opsiHariIni}`;
+                kotak.innerHTML = `
+                    <div class="flex justify-between items-center">
+                        <span class="text-base font-bold text-white">${d}</span>
+                        <span class="text-[10px] text-amber-400 font-semibold">${info.pasaran}</span>
+                    </div>
+                    <div class="flex flex-col text-left mt-1">
+                        <span class="text-[9px] text-emerald-400 truncate font-medium">H: ${info.hijriyah}</span>
+                        <span class="text-[9px] text-purple-400 truncate font-medium">J: ${info.jawa}</span>
+                    </div>
+                `;
+                
+                // Efek kembang api ketika kotak diklik menggunakan JavaScript penuh
+                kotak.onclick = () => {
+                    confetti({ particleCount: 35, spread: 45, origin: { y: 0.8 } });
+                };
+
+                wadah.appendChild(kotak);
+            }
+        }
+
+        function ubahBulan(arah) {
+            bulanAktif += arah;
+            if (bulanAktif > 12) { bulanAktif = 1; tahunAktif++; }
+            else if (bulanAktif < 1) { bulanAktif = 12; tahunAktif--; }
+            muatKalender(tahunAktif, bulanAktif);
+        }
+
+        // Jalankan fungsi otomatis saat web dibuka
+        muatKalender(tahunAktif, bulanAktif);
+    </script>
+</body>
+</html>
